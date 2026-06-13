@@ -1,0 +1,720 @@
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ThinQi · Precificação — Dra. Marcela Pavan</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  input[type=number]::-webkit-inner-spin-button { opacity: .4; }
+</style>
+<div id="root"></div>
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useMemo, useCallback } = React;
+
+/* =========================================================
+   DADOS INICIAIS (sementes)
+   ========================================================= */
+const INSUMOS_SEED = [
+  { id: 1, nome: "Botox (toxina) 200U", forn: "Galderma", rend: 200, p1: 1218.0, p2: "", p3: "" },
+  { id: 2, nome: "Sculptra", forn: "Galderma", rend: 1, p1: 729.0, p2: "", p3: "" },
+  { id: 3, nome: "Restylane Defyne", forn: "Galderma", rend: 1, p1: 279.42, p2: "", p3: "" },
+  { id: 4, nome: "Restylane Shaipe", forn: "Galderma", rend: 1, p1: 386.0, p2: "", p3: "" },
+  { id: 5, nome: "Restylane Vital Light", forn: "Galderma", rend: 1, p1: 323.15, p2: "", p3: "" },
+  { id: 6, nome: "Restylane Volyme", forn: "Galderma", rend: 1, p1: 313.07, p2: "", p3: "" },
+  { id: 7, nome: "Restylane Kiss", forn: "Galderma", rend: 1, p1: 359.5, p2: "", p3: "" },
+  { id: 8, nome: "Restylane Lyft", forn: "Galderma", rend: 1, p1: 244.9, p2: "", p3: "" },
+  { id: 9, nome: "Restylane", forn: "Galderma", rend: 1, p1: 164.87, p2: "", p3: "" },
+  { id: 10, nome: "Restylane Refine", forn: "Galderma", rend: 1, p1: 234.61, p2: "", p3: "" },
+  { id: 11, nome: "Profhylo", forn: "IBSA", rend: 1, p1: 690.0, p2: "", p3: "" },
+  { id: 12, nome: "Elevax", forn: "", rend: 1, p1: 1944.0, p2: "", p3: "" },
+  { id: 13, nome: "Material adicional (kit aplicação)", forn: "", rend: 1, p1: 40.0, p2: "", p3: "" },
+  { id: 14, nome: "Ultraformer (disparo)", forn: "", rend: 1, p1: 2.0833, p2: "", p3: "" },
+  { id: 15, nome: "Volnewmer (disparo, locado)", forn: "", rend: 1, p1: 12.5, p2: "", p3: "" },
+  { id: 16, nome: "Enzimas", forn: "", rend: 1, p1: 65.0, p2: "", p3: "" },
+  { id: 17, nome: "Microagulhamento capilar", forn: "", rend: 1, p1: 95.0, p2: "", p3: "" },
+  { id: 18, nome: "NCTF (3 sessões)", forn: "", rend: 1, p1: 265.0, p2: "", p3: "" },
+  { id: 19, nome: "Hiperidrose (toxina extra)", forn: "", rend: 1, p1: 624.0, p2: "", p3: "" },
+];
+
+const CUSTOS_FIXOS_SEED = [
+  "Aluguel / Condomínio", "Energia elétrica", "Água", "IPTU",
+  "Internet / Telefone", "Salário equipe", "Pró-labore / Retirada fixa Dra.",
+  "Contabilidade", "Sistema de gestão", "Recepcionista / Secretária",
+  "Vale transporte / refeição", "Marketing fixo", "Limpeza / conservação",
+  "Seguro / alvará", "Software clínico",
+].map((nome, i) => ({ id: i + 1, nome, valor: 0 }));
+
+const CUSTOS_VAR_SEED = [
+  "Taxa cartão de crédito", "Comissões", "Insumos consumidos no mês",
+  "Materiais descartáveis", "Anúncios / impulsionamento",
+  "Manutenção de equipamentos", "Cursos / congressos", "Extras / imprevistos",
+].map((nome, i) => ({ id: i + 1, nome, valor: 0 }));
+
+const PROTOCOLOS_SEED = [
+  { id: "01", nome: "Botox (Toxina) Full Face", comp: [[1, 65], [13, 1]], tempo: 60, prat: 1750 },
+  { id: "02", nome: "Sculptra", comp: [[2, 1]], tempo: 40, prat: 2750 },
+  { id: "03", nome: "Restylane Defyne", comp: [[3, 1], [13, 1]], tempo: 80, prat: 1850 },
+  { id: "04", nome: "Restylane Shaipe", comp: [[4, 1], [13, 1]], tempo: 80, prat: 1850 },
+  { id: "05", nome: "Restylane Vital Light", comp: [[5, 1], [13, 1]], tempo: 40, prat: 1600 },
+  { id: "06", nome: "Restylane Volyme", comp: [[6, 1], [13, 1]], tempo: 80, prat: 1850 },
+  { id: "07", nome: "Restylane Kiss", comp: [[7, 1], [13, 1]], tempo: 80, prat: 1980 },
+  { id: "08", nome: "Restylane Lyft", comp: [[8, 1], [13, 1]], tempo: 80, prat: 1980 },
+  { id: "09", nome: "Restylane", comp: [[9, 1], [13, 1]], tempo: 80, prat: 1850 },
+  { id: "10", nome: "Restylane Refine", comp: [[10, 1], [13, 1]], tempo: 80, prat: 1850 },
+  { id: "11", nome: "Profhylo", comp: [[11, 1]], tempo: 30, prat: 2290 },
+  { id: "12", nome: "Elevax", comp: [[12, 1]], tempo: 30, prat: 5290 },
+  { id: "13", nome: "Hiperidrose", comp: [[19, 1]], tempo: 60, prat: 1900 },
+  { id: "14", nome: "Enzimas", comp: [[16, 1]], tempo: 30, prat: 850 },
+  { id: "15", nome: "Microagulhamento Capilar", comp: [[17, 1]], tempo: 30, prat: 890 },
+  { id: "16", nome: "NCTF (3 sessões)", comp: [[18, 1]], tempo: 90, prat: 1765 },
+  { id: "17", nome: "Ultraformer Papada/Olhos (140 disp)", comp: [[14, 140]], tempo: 40, prat: 0 },
+  { id: "18", nome: "Ultraformer Malar (280 disp)", comp: [[14, 280]], tempo: 40, prat: 0 },
+  { id: "19", nome: "Ultraformer Fullface (560 disp)", comp: [[14, 560]], tempo: 60, prat: 0 },
+  { id: "20", nome: "Volnewmer (200 disp)", comp: [[15, 200]], tempo: 40, prat: 0 },
+];
+
+const PLANOS_SEED = [
+  { id: "P1", nome: "Confiança", comp: [[1, 180], [18, 1]], tempo: 270, prat: 0, desc: "Botox 180ui (3×60) + NCTF (3 sessões)" },
+  { id: "P2", nome: "Presença — Opção 1", comp: [[14, 420], [2, 1]], tempo: 120, prat: 0, desc: "Ultraformer 3×140 + Sculptra" },
+  { id: "P3", nome: "Presença — Opção 2", comp: [[14, 420], [15, 200]], tempo: 120, prat: 0, desc: "Ultraformer 3×140 + Volnewmer 200" },
+  { id: "P4", nome: "Harmonia", comp: [[14, 420], [16, 3]], tempo: 150, prat: 0, desc: "Ultraformer 3×140 + Enzimas 3× + Fios", falta: "Fios" },
+  { id: "P5", nome: "Elegância", comp: [[1, 40], [2, 1]], tempo: 90, prat: 0, desc: "Botox 40ui + Sculptra + CO₂", falta: "CO₂" },
+  { id: "P6", nome: "Vitalidade", comp: [[14, 560], [2, 2]], tempo: 120, prat: 0, desc: "Ultraformer 2×280 + Sculptra 2×" },
+  { id: "P7", nome: "Radiante", comp: [[14, 400], [12, 2]], tempo: 120, prat: 0, desc: "Ultraformer 2×200 + ElevaX 2×" },
+];
+
+const CONFIG_SEED = {
+  mesRef: "Jun/2026", diasUteis: 22, diasTrab: 20, horasDia: 8,
+  imposto: 6.0, cartao: 3.5, mOtimo: 200, mBom: 100, mMin: 50, meta: 160000,
+};
+
+/* ===================== utils ===================== */
+const brl = (v) => v == null || isNaN(v) ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const pct = (v) => v == null || isNaN(v) ? "—" : (v * 100).toFixed(1).replace(".", ",") + "%";
+const num = (v) => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
+
+const STORE_KEY = "marcela_pricing_v1";
+const MESES_PT = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+const mesKey = (ano, mes) => `${ano}-${String(mes + 1).padStart(2, "0")}`;
+const mesLabel = (key) => { const [a, m] = key.split("-"); return `${MESES_PT[parseInt(m, 10) - 1]}/${a}`; };
+const listaMeses = (anoIni, mesIni, n) => {
+  const out = [];
+  for (let i = 0; i < n; i++) { const d = new Date(anoIni, mesIni + i, 1); out.push(mesKey(d.getFullYear(), d.getMonth())); }
+  return out;
+};
+
+/* localStorage helpers (funciona em qualquer hospedagem) */
+const loadStore = () => { try { const r = localStorage.getItem(STORE_KEY); return r ? JSON.parse(r) : null; } catch { return null; } };
+const saveStore = (data) => { try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch {} };
+
+const ROXO = "#793EF1", ROXO_ESC = "#5B21B6", PRETO = "#1A1A1A", ROXO_CL = "#9E75F2";
+
+function App() {
+  const [aba, setAba] = useState("instrucoes");
+  const [loaded, setLoaded] = useState(false);
+  const [config, setConfig] = useState(CONFIG_SEED);
+  const [insumos, setInsumos] = useState(INSUMOS_SEED);
+  const [fixos, setFixos] = useState(CUSTOS_FIXOS_SEED);
+  const [variaveis, setVariaveis] = useState(CUSTOS_VAR_SEED);
+  const [protocolos, setProtocolos] = useState(PROTOCOLOS_SEED);
+  const [planos, setPlanos] = useState(PLANOS_SEED);
+  const [carrinho, setCarrinho] = useState([]);
+  const [entradas, setEntradas] = useState([]);
+  const [compras, setCompras] = useState([]);
+  const [saidasAvulsas, setSaidasAvulsas] = useState([]);
+  const [pagamentos, setPagamentos] = useState({});
+  const [confirmaReset, setConfirmaReset] = useState(false);
+
+  useEffect(() => {
+    const d = loadStore();
+    if (d) {
+      if (d.config) setConfig(d.config);
+      if (d.insumos) setInsumos(d.insumos);
+      if (d.fixos) setFixos(d.fixos);
+      if (d.variaveis) setVariaveis(d.variaveis);
+      if (d.protocolos) setProtocolos(d.protocolos);
+      if (d.planos) setPlanos(d.planos);
+      if (d.entradas) setEntradas(d.entradas);
+      if (d.compras) setCompras(d.compras);
+      if (d.saidasAvulsas) setSaidasAvulsas(d.saidasAvulsas);
+      if (d.pagamentos) setPagamentos(d.pagamentos);
+    }
+    setLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!loaded) return;
+    const t = setTimeout(() => saveStore({ config, insumos, fixos, variaveis, protocolos, planos, entradas, compras, saidasAvulsas, pagamentos }), 500);
+    return () => clearTimeout(t);
+  }, [config, insumos, fixos, variaveis, protocolos, planos, entradas, compras, saidasAvulsas, pagamentos, loaded]);
+
+  const horasMes = num(config.diasTrab) * num(config.horasDia);
+  const totalFixos = useMemo(() => fixos.reduce((s, x) => s + num(x.valor), 0), [fixos]);
+  const totalVar = useMemo(() => variaveis.reduce((s, x) => s + num(x.valor), 0), [variaveis]);
+  const totalGeral = totalFixos + totalVar;
+  const custoHora = horasMes > 0 ? totalGeral / horasMes : 0;
+
+  const insumosById = useMemo(() => { const m = {}; insumos.forEach((i) => (m[i.id] = i)); return m; }, [insumos]);
+  const precoMedio = useCallback((i) => {
+    if (!i) return 0;
+    const ps = [i.p1, i.p2, i.p3].map((x) => num(x)).filter((x) => x > 0);
+    return ps.length === 0 ? 0 : ps.reduce((s, x) => s + x, 0) / ps.length;
+  }, []);
+  const custoAplic = useCallback((refId) => {
+    const i = insumosById[refId]; if (!i) return 0;
+    return precoMedio(i) / (num(i.rend) || 1);
+  }, [insumosById, precoMedio]);
+
+  const encargos = (num(config.cartao) + num(config.imposto)) / 100;
+  const fatorLiq = 1 - encargos;
+  const calcPreco = (base, m) => (fatorLiq > 0 ? (base * (1 + num(m) / 100)) / fatorLiq : null);
+  const margemReal = (base, preco) => (preco && base > 0 ? (preco * fatorLiq) / base - 1 : null);
+
+  const baseDe = useCallback((item) => {
+    const ins = item.comp.reduce((s, [ref, qtd]) => s + custoAplic(ref) * num(qtd), 0);
+    return ins + custoHora * (num(item.tempo) / 60);
+  }, [custoAplic, custoHora]);
+
+  const montaLinha = useCallback((item) => {
+    const base = baseDe(item);
+    const otimo = calcPreco(base, config.mOtimo), bom = calcPreco(base, config.mBom), min = calcPreco(base, config.mMin);
+    const prat = num(item.prat) || null;
+    const mPrat = prat ? margemReal(base, prat) : null;
+    let sit = null;
+    if (prat && otimo != null) {
+      if (prat >= otimo) sit = "acima"; else if (prat >= bom) sit = "otimo";
+      else if (prat >= min) sit = "ok"; else if (prat >= base) sit = "baixo"; else sit = "prejuizo";
+    }
+    return { ...item, base, otimo, bom, min, prat, mPrat, sit };
+  }, [baseDe, config, fatorLiq]);
+
+  const linhasProto = useMemo(() => protocolos.map(montaLinha), [protocolos, montaLinha]);
+  const linhasPlanos = useMemo(() => planos.map(montaLinha), [planos, montaLinha]);
+
+  const upd = (setter) => (id, campo, valor) => setter((arr) => arr.map((x) => (x.id === id ? { ...x, [campo]: valor } : x)));
+  const updInsumo = upd(setInsumos), updFixo = upd(setFixos), updVar = upd(setVariaveis), updProto = upd(setProtocolos);
+
+  const resetTudo = () => {
+    setConfig(CONFIG_SEED); setInsumos(INSUMOS_SEED); setFixos(CUSTOS_FIXOS_SEED);
+    setVariaveis(CUSTOS_VAR_SEED); setProtocolos(PROTOCOLOS_SEED); setPlanos(PLANOS_SEED);
+    setEntradas([]); setCompras([]); setSaidasAvulsas([]); setPagamentos({});
+    setConfirmaReset(false);
+  };
+  const exportar = () => {
+    const blob = new Blob([JSON.stringify({ config, insumos, fixos, variaveis, protocolos, planos, entradas, compras, saidasAvulsas, pagamentos }, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `backup_precificacao_${config.mesRef.replace("/", "-")}.json`; a.click();
+    URL.revokeObjectURL(url);
+  };
+  const importar = (e) => {
+    const f = e.target.files?.[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => { try {
+      const d = JSON.parse(r.result);
+      if (d.config) setConfig(d.config); if (d.insumos) setInsumos(d.insumos);
+      if (d.fixos) setFixos(d.fixos); if (d.variaveis) setVariaveis(d.variaveis);
+      if (d.protocolos) setProtocolos(d.protocolos); if (d.planos) setPlanos(d.planos);
+      if (d.entradas) setEntradas(d.entradas); if (d.compras) setCompras(d.compras);
+      if (d.saidasAvulsas) setSaidasAvulsas(d.saidasAvulsas); if (d.pagamentos) setPagamentos(d.pagamentos);
+    } catch {} };
+    r.readAsText(f);
+  };
+
+  if (!loaded) return <div className="flex min-h-screen items-center justify-center text-slate-500">Carregando…</div>;
+
+  const abas = [
+    ["instrucoes", "Instruções"], ["config", "Configuração"], ["insumos", "Insumos"],
+    ["custos", "Custos Fixos e Variáveis"], ["precos", "Protocolos e Precificação"],
+    ["fluxo", "Fluxo de Caixa"], ["pagamentos", "Controle de Pagamentos"], ["atendimento", "Atendimento"],
+  ];
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-800">
+      <div className="border-b border-slate-200" style={{ background: PRETO }}>
+        <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: ROXO_CL }}>ThinQi · Gestão Clínica</div>
+              <h1 className="text-lg font-bold text-white">Sistema de Precificação — Dra. Marcela Pavan</h1>
+            </div>
+            <div className="flex items-center gap-2 text-xs">
+              <button onClick={exportar} className="rounded-lg border border-slate-500 px-2.5 py-1.5 text-slate-100 hover:bg-white/10">Exportar backup</button>
+              <label className="cursor-pointer rounded-lg border border-slate-500 px-2.5 py-1.5 text-slate-100 hover:bg-white/10">Importar<input type="file" accept="application/json" onChange={importar} className="hidden" /></label>
+              {confirmaReset ? (
+                <span className="flex items-center gap-1">
+                  <button onClick={resetTudo} className="rounded-lg bg-rose-600 px-2.5 py-1.5 text-white">Confirmar</button>
+                  <button onClick={() => setConfirmaReset(false)} className="rounded-lg border border-slate-500 px-2.5 py-1.5 text-slate-100">Cancelar</button>
+                </span>
+              ) : (
+                <button onClick={() => setConfirmaReset(true)} className="rounded-lg border border-rose-300 px-2.5 py-1.5 text-rose-200 hover:bg-rose-500/20">Restaurar</button>
+              )}
+            </div>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-1">
+            {abas.map(([k, label]) => (
+              <button key={k} onClick={() => setAba(k)} className="rounded-lg px-3 py-1.5 text-sm font-medium transition"
+                style={aba === k ? { background: ROXO, color: "#fff" } : { color: "#CBD5E1" }}>{label}</button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
+        {aba !== "instrucoes" && (
+          <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Mini label="Custos fixos" value={brl(totalFixos)} />
+            <Mini label="Custos variáveis" value={brl(totalVar)} />
+            <Mini label="Horas/mês" value={`${horasMes} h`} />
+            <Mini label="Custo / hora" value={brl(custoHora)} destaque />
+          </div>
+        )}
+        {aba === "instrucoes" && <AbaInstrucoes setAba={setAba} />}
+        {aba === "config" && <AbaConfig config={config} setConfig={setConfig} horasMes={horasMes} custoHora={custoHora} />}
+        {aba === "insumos" && <AbaInsumos insumos={insumos} updInsumo={updInsumo} setInsumos={setInsumos} custoAplic={custoAplic} precoMedio={precoMedio} />}
+        {aba === "custos" && <AbaCustos fixos={fixos} variaveis={variaveis} updFixo={updFixo} updVar={updVar} setFixos={setFixos} setVariaveis={setVariaveis} totalFixos={totalFixos} totalVar={totalVar} totalGeral={totalGeral} custoHora={custoHora} horasMes={horasMes} />}
+        {aba === "precos" && <AbaPrecos config={config} setConfig={setConfig} linhasProto={linhasProto} linhasPlanos={linhasPlanos} updProto={updProto} setProtocolos={setProtocolos} setPlanos={setPlanos} fatorLiq={fatorLiq} insumos={insumos} />}
+        {aba === "fluxo" && <AbaFluxo entradas={entradas} setEntradas={setEntradas} compras={compras} setCompras={setCompras} saidasAvulsas={saidasAvulsas} setSaidasAvulsas={setSaidasAvulsas} totalFixos={totalFixos} totalVar={totalVar} />}
+        {aba === "pagamentos" && <AbaPagamentos fixos={fixos} variaveis={variaveis} pagamentos={pagamentos} setPagamentos={setPagamentos} />}
+        {aba === "atendimento" && <AbaAtendimento linhasProto={linhasProto} linhasPlanos={linhasPlanos} carrinho={carrinho} setCarrinho={setCarrinho} />}
+      </div>
+
+      <footer className="pb-6 text-center text-xs text-slate-400">ThinQi Soluções Contábeis e Financeiras · dados salvos neste dispositivo · faça backup periódico</footer>
+    </div>
+  );
+}
+
+/* ===================== componentes ===================== */
+function Mini({ label, value, destaque }) {
+  return (
+    <div className="rounded-xl border p-3" style={destaque ? { borderColor: "#C4B5FD", background: "#F5F3FF" } : { borderColor: "#E2E8F0", background: "#fff" }}>
+      <div className="text-[11px] uppercase tracking-wide text-slate-500">{label}</div>
+      <div className="text-lg font-bold tabular-nums" style={{ color: destaque ? ROXO_ESC : "#0F172A" }}>{value}</div>
+    </div>
+  );
+}
+function Inp({ value, onChange, className = "", ...rest }) {
+  return <input value={value} onChange={(e) => onChange(e.target.value)} className={`rounded-md border border-slate-300 px-2 py-1 text-sm outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 ${className}`} {...rest} />;
+}
+function BtnAdd({ onClick, children }) {
+  return <button onClick={onClick} className="rounded-lg px-2.5 py-1 text-xs font-medium text-white" style={{ background: ROXO }}>{children}</button>;
+}
+function Card({ title, children, right }) {
+  return (
+    <section className="mb-5 rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+        <h2 className="text-sm font-semibold text-slate-700">{title}</h2>{right}
+      </div>
+      <div className="p-4">{children}</div>
+    </section>
+  );
+}
+function Campo({ label, children }) {
+  return <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600">{label}</span>{children}</label>;
+}
+
+function AbaInstrucoes({ setAba }) {
+  const passos = [
+    ["Configuração", "config", "Defina mês, dias trabalhados e horas por dia. É a base do custo por hora e das metas."],
+    ["Insumos", "insumos", "Cadastre os produtos com até 3 preços de nota e rendimento. O custo por aplicação é calculado sozinho pela média."],
+    ["Custos Fixos e Variáveis", "custos", "Lance as despesas do mês. O total dividido pelas horas gera o custo por hora da estrutura."],
+    ["Protocolos e Precificação", "precos", "Veja os preços sugeridos (Ótimo, Bom, Mínimo). Ajuste o tempo de cada serviço e compare com o preço praticado hoje."],
+    ["Fluxo de Caixa", "fluxo", "Prévia: entradas, saídas e compras parceladas mês a mês. Em construção."],
+    ["Controle de Pagamentos", "pagamentos", "Marque cada conta do mês como À pagar, Paga ou Atrasada."],
+    ["Atendimento", "atendimento", "Na consulta, monte o orçamento do paciente: selecione itens, conceda desconto ou cortesia e veja o total na hora."],
+  ];
+  return (
+    <div className="space-y-5">
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: ROXO }}>Comece por aqui</div>
+        <h2 className="mt-1 text-xl font-bold text-slate-900">Bem-vinda ao seu sistema de gestão e precificação</h2>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">Esta ferramenta calcula em tempo real o custo e o preço ideal de cada procedimento e plano, partindo dos seus insumos e custos reais. Preencha as abas na ordem abaixo — cada uma alimenta a seguinte. Os dados já vêm com um exemplo, é só ajustar aos seus números.</p>
+      </section>
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h3 className="mb-4 text-sm font-semibold text-slate-700">Ordem de preenchimento</h3>
+        <div className="space-y-2">
+          {passos.map(([titulo, destino, desc], i) => (
+            <button key={destino} onClick={() => setAba(destino)} className="flex w-full items-start gap-3 rounded-lg border border-slate-100 p-3 text-left transition hover:border-violet-300 hover:bg-violet-50/40">
+              <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: ROXO }}>{i + 1}</span>
+              <span><span className="block text-sm font-semibold text-slate-800">{titulo}</span><span className="block text-xs text-slate-500">{desc}</span></span>
+            </button>
+          ))}
+        </div>
+      </section>
+      <section className="rounded-xl border p-5" style={{ borderColor: "#C4B5FD", background: "#F5F3FF" }}>
+        <h3 className="mb-2 text-sm font-semibold" style={{ color: ROXO_ESC }}>Importante para testar em casa</h3>
+        <ul className="space-y-1.5 text-sm text-slate-600">
+          <li>• <strong>Os dados ficam salvos neste dispositivo</strong> automaticamente. Em outro aparelho, começa do exemplo.</li>
+          <li>• Para levar os dados de um dispositivo a outro, use <strong>Exportar backup</strong> e <strong>Importar</strong>.</li>
+          <li>• Faça backup de tempos em tempos — é sua segurança contra perda de dados.</li>
+          <li>• O botão <strong>Restaurar</strong> volta tudo ao exemplo inicial (use com cuidado).</li>
+        </ul>
+      </section>
+      <div className="flex justify-end">
+        <button onClick={() => setAba("config")} className="rounded-lg px-5 py-2.5 text-sm font-semibold text-white shadow-sm" style={{ background: ROXO }}>Começar →</button>
+      </div>
+    </div>
+  );
+}
+
+function AbaConfig({ config, setConfig, horasMes, custoHora }) {
+  const set = (k, v) => setConfig((c) => ({ ...c, [k]: v }));
+  return (
+    <Card title="Configuração do mês">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <Campo label="Mês/Ano ref."><Inp value={config.mesRef} onChange={(v) => set("mesRef", v)} className="w-full" /></Campo>
+        <Campo label="Dias úteis"><Inp type="number" value={config.diasUteis} onChange={(v) => set("diasUteis", num(v))} className="w-full text-right" /></Campo>
+        <Campo label="Dias trabalhados"><Inp type="number" value={config.diasTrab} onChange={(v) => set("diasTrab", num(v))} className="w-full text-right" /></Campo>
+        <Campo label="Horas / dia"><Inp type="number" step="0.5" value={config.horasDia} onChange={(v) => set("horasDia", num(v))} className="w-full text-right" /></Campo>
+        <Campo label="Meta mensal (R$)"><Inp type="number" value={config.meta} onChange={(v) => set("meta", num(v))} className="w-full text-right" /></Campo>
+      </div>
+      <div className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-600"><strong>{horasMes} horas</strong> de atendimento no mês · custo de estrutura por hora: <strong style={{ color: ROXO_ESC }}>{brl(custoHora)}</strong> <span className="text-xs text-slate-400">(preencha os custos para este valor subir)</span></div>
+    </Card>
+  );
+}
+
+function AbaInsumos({ insumos, updInsumo, setInsumos, custoAplic, precoMedio }) {
+  const addInsumo = () => { const nextId = Math.max(0, ...insumos.map((i) => i.id)) + 1; setInsumos((a) => [...a, { id: nextId, nome: "Novo insumo", forn: "", rend: 1, p1: 0, p2: "", p3: "" }]); };
+  const del = (id) => setInsumos((a) => a.filter((i) => i.id !== id));
+  return (
+    <Card title="Cadastro de insumos" right={<BtnAdd onClick={addInsumo}>+ Insumo</BtnAdd>}>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead><tr className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+            <th className="px-2 py-2 text-left">#</th><th className="px-2 py-2 text-left">Insumo</th><th className="px-2 py-2 text-left">Fornecedor</th>
+            <th className="px-2 py-2 text-right">Rend.</th><th className="px-2 py-2 text-right">Preço NF1</th><th className="px-2 py-2 text-right">Preço NF2</th><th className="px-2 py-2 text-right">Preço NF3</th>
+            <th className="px-2 py-2 text-right">Preço médio</th><th className="px-2 py-2 text-right">Custo / aplic.</th><th></th>
+          </tr></thead>
+          <tbody className="divide-y divide-slate-100">
+            {insumos.map((i) => (
+              <tr key={i.id} className="hover:bg-slate-50/60">
+                <td className="px-2 py-1.5 text-slate-400">{i.id}</td>
+                <td className="px-2 py-1.5"><Inp value={i.nome} onChange={(v) => updInsumo(i.id, "nome", v)} className="w-full min-w-[160px]" /></td>
+                <td className="px-2 py-1.5"><Inp value={i.forn} onChange={(v) => updInsumo(i.id, "forn", v)} className="w-full min-w-[100px]" /></td>
+                <td className="px-2 py-1.5 text-right"><Inp type="number" value={i.rend} onChange={(v) => updInsumo(i.id, "rend", num(v))} className="w-16 text-right" /></td>
+                <td className="px-2 py-1.5 text-right"><Inp type="number" step="0.01" value={i.p1} onChange={(v) => updInsumo(i.id, "p1", v)} className="w-24 text-right" /></td>
+                <td className="px-2 py-1.5 text-right"><Inp type="number" step="0.01" value={i.p2} onChange={(v) => updInsumo(i.id, "p2", v)} placeholder="—" className="w-24 text-right" /></td>
+                <td className="px-2 py-1.5 text-right"><Inp type="number" step="0.01" value={i.p3} onChange={(v) => updInsumo(i.id, "p3", v)} placeholder="—" className="w-24 text-right" /></td>
+                <td className="px-2 py-1.5 text-right tabular-nums text-slate-500">{brl(precoMedio(i))}</td>
+                <td className="px-2 py-1.5 text-right font-medium tabular-nums" style={{ color: ROXO_ESC }}>{brl(custoAplic(i.id))}</td>
+                <td className="px-2 py-1.5 text-right"><button onClick={() => del(i.id)} className="text-xs text-rose-400 hover:text-rose-600">remover</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 text-xs text-slate-400">Preço médio = média apenas dos preços de NF preenchidos. Custo por aplicação = preço médio ÷ rendimento.</p>
+    </Card>
+  );
+}
+
+function ListaCustos({ titulo, itens, upd, setter, total }) {
+  const add = () => { const nextId = Math.max(0, ...itens.map((i) => i.id)) + 1; setter((a) => [...a, { id: nextId, nome: "Novo item", valor: 0 }]); };
+  const del = (id) => setter((a) => a.filter((i) => i.id !== id));
+  return (
+    <Card title={titulo} right={<BtnAdd onClick={add}>+ Item</BtnAdd>}>
+      <div className="space-y-1.5">
+        {itens.map((i) => (
+          <div key={i.id} className="flex items-center gap-2">
+            <Inp value={i.nome} onChange={(v) => upd(i.id, "nome", v)} className="flex-1" />
+            <div className="relative"><span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">R$</span><Inp type="number" step="0.01" value={i.valor} onChange={(v) => upd(i.id, "valor", num(v))} className="w-32 pl-8 text-right" /></div>
+            <button onClick={() => del(i.id)} className="text-xs text-rose-400 hover:text-rose-600">×</button>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-sm"><span className="font-medium text-slate-600">Total</span><span className="font-bold tabular-nums text-slate-900">{brl(total)}</span></div>
+    </Card>
+  );
+}
+
+function AbaCustos({ fixos, variaveis, updFixo, updVar, setFixos, setVariaveis, totalFixos, totalVar, totalGeral, custoHora, horasMes }) {
+  return (
+    <>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <ListaCustos titulo="Grupo 1 — Custos Fixos" itens={fixos} upd={updFixo} setter={setFixos} total={totalFixos} />
+        <ListaCustos titulo="Grupo 2 — Custos Variáveis" itens={variaveis} upd={updVar} setter={setVariaveis} total={totalVar} />
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Mini label="Total geral (mês)" value={brl(totalGeral)} /><Mini label="Horas trabalhadas" value={`${horasMes} h`} /><Mini label="Custo / hora aplicado" value={brl(custoHora)} destaque />
+      </div>
+    </>
+  );
+}
+
+function SituacaoBadge({ sit, margem }) {
+  const info = { acima: { txt: "Acima do ótimo", cls: "bg-amber-100 text-amber-800" }, otimo: { txt: "Faixa ótima", cls: "bg-emerald-100 text-emerald-800" }, ok: { txt: "Dentro da faixa", cls: "bg-sky-100 text-sky-800" }, baixo: { txt: "Abaixo do mínimo", cls: "bg-rose-100 text-rose-700" }, prejuizo: { txt: "Abaixo do custo", cls: "bg-rose-600 text-white" } }[sit];
+  if (!info) return null;
+  const m = margem == null || isNaN(margem) ? "" : ` · ${(margem * 100).toFixed(0).replace("-", "−")}%`;
+  return <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold ${info.cls}`}>{info.txt}{m}</span>;
+}
+
+function TabelaPrecos({ dados, comDesc, onPrat, onTempo, onDel, insumos }) {
+  const nomeInsumo = (ref) => insumos.find((i) => i.id === ref)?.nome || `#${ref}`;
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead><tr className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+          <th className="px-3 py-2 text-left font-semibold">{comDesc ? "Plano" : "Protocolo"}</th>
+          <th className="px-3 py-2 text-center font-semibold">Tempo (min)</th><th className="px-3 py-2 text-right font-semibold">Custo BASE</th><th className="px-3 py-2 text-right font-semibold">Preço praticado</th>
+          <th className="px-3 py-2 text-right font-semibold text-amber-700">Ótimo</th><th className="px-3 py-2 text-right font-semibold text-emerald-700">Bom</th><th className="px-3 py-2 text-right font-semibold text-sky-700">Mínimo</th><th></th>
+        </tr></thead>
+        <tbody className="divide-y divide-slate-100">
+          {dados.map((l) => (
+            <tr key={l.id} className="align-top hover:bg-slate-50/60">
+              <td className="px-3 py-2">
+                <div className="font-medium text-slate-800">{comDesc ? l.nome : <span><span className="text-xs text-slate-400">{l.id}.</span> {l.nome}</span>}{l.falta && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">falta {l.falta}</span>}</div>
+                {comDesc && l.desc && <div className="text-xs text-slate-400">{l.desc}</div>}
+                {l.comp && l.comp.length > 0 && <div className="mt-0.5 text-[11px] text-slate-400">{l.comp.map(([ref, qtd]) => `${nomeInsumo(ref)}${qtd > 1 ? " ×" + qtd : ""}`).join(" + ")}</div>}
+              </td>
+              <td className="px-3 py-2 text-center"><Inp type="number" value={l.tempo} onChange={(v) => onTempo(l.id, "tempo", num(v))} className="w-16 text-center" /></td>
+              <td className="px-3 py-2 text-right tabular-nums text-slate-500">{brl(l.base)}</td>
+              <td className="px-3 py-2 text-right"><Inp type="number" value={l.prat ?? ""} onChange={(v) => onPrat(l.id, "prat", num(v))} className="w-24 text-right" />{l.sit && <div className="mt-1"><SituacaoBadge sit={l.sit} margem={l.mPrat} /></div>}</td>
+              <td className="px-3 py-2 text-right font-medium tabular-nums text-amber-700">{brl(l.otimo)}</td>
+              <td className="px-3 py-2 text-right font-medium tabular-nums text-emerald-700">{brl(l.bom)}</td>
+              <td className="px-3 py-2 text-right font-medium tabular-nums text-sky-700">{brl(l.min)}</td>
+              <td className="px-3 py-2 text-right">{onDel && <button onClick={() => onDel(l.id)} className="text-xs text-rose-400 hover:text-rose-600">remover</button>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function EditorProtocolo({ insumos, onAdd }) {
+  const [aberto, setAberto] = useState(false), [nome, setNome] = useState(""), [tempo, setTempo] = useState(60);
+  const [insumoId, setInsumoId] = useState(insumos[0]?.id || 1), [qtd, setQtd] = useState(1), [comKit, setComKit] = useState(false);
+  const salvar = () => { if (!nome.trim()) return; const comp = [[num(insumoId), num(qtd) || 1]]; if (comKit) comp.push([13, 1]); onAdd({ nome: nome.trim(), tempo: num(tempo), comp }); setNome(""); setTempo(60); setQtd(1); setComKit(false); setAberto(false); };
+  if (!aberto) return <BtnAdd onClick={() => setAberto(true)}>+ Protocolo</BtnAdd>;
+  return (
+    <div className="rounded-lg border border-violet-200 bg-violet-50/40 p-3 text-left">
+      <div className="mb-2 text-xs font-semibold text-slate-600">Novo protocolo — 1 insumo principal</div>
+      <div className="space-y-2">
+        <Inp value={nome} onChange={setNome} placeholder="Nome do protocolo" className="w-full" />
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="text-xs text-slate-500">Insumo</label>
+          <select value={insumoId} onChange={(e) => setInsumoId(e.target.value)} className="flex-1 min-w-[160px] rounded-md border border-slate-300 px-2 py-1 text-sm">{insumos.map((i) => <option key={i.id} value={i.id}>{i.nome}</option>)}</select>
+          <label className="text-xs text-slate-500">Qtd</label><Inp type="number" value={qtd} onChange={(v) => setQtd(num(v))} className="w-20 text-right" />
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-1.5 text-xs text-slate-600"><input type="checkbox" checked={comKit} onChange={(e) => setComKit(e.target.checked)} />Incluir kit de aplicação</label>
+          <span className="text-xs text-slate-400">·</span><label className="text-xs text-slate-500">Tempo (min)</label><Inp type="number" value={tempo} onChange={(v) => setTempo(num(v))} className="w-20 text-center" />
+        </div>
+      </div>
+      <div className="mt-3 flex gap-2"><button onClick={salvar} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-white" style={{ background: ROXO }}>Salvar</button><button onClick={() => setAberto(false)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-50">Cancelar</button></div>
+    </div>
+  );
+}
+
+function EditorItem({ insumos, onAdd, label }) {
+  const [aberto, setAberto] = useState(false), [nome, setNome] = useState(""), [tempo, setTempo] = useState(60), [comp, setComp] = useState([]);
+  const addLinha = () => setComp((c) => [...c, [insumos[0]?.id || 1, 1]]);
+  const updLinha = (idx, pos, val) => setComp((c) => c.map((l, i) => (i === idx ? (pos === 0 ? [num(val), l[1]] : [l[0], num(val)]) : l)));
+  const delLinha = (idx) => setComp((c) => c.filter((_, i) => i !== idx));
+  const salvar = () => { if (!nome.trim()) return; onAdd({ nome: nome.trim(), tempo: num(tempo), comp: comp.filter((l) => l[0] && l[1] > 0) }); setNome(""); setTempo(60); setComp([]); setAberto(false); };
+  if (!aberto) return <BtnAdd onClick={() => setAberto(true)}>{label}</BtnAdd>;
+  return (
+    <div className="rounded-lg border border-violet-200 bg-violet-50/40 p-3 text-left">
+      <div className="mb-2 flex flex-wrap items-center gap-2"><Inp value={nome} onChange={setNome} placeholder="Nome do plano" className="flex-1 min-w-[180px]" /><label className="text-xs text-slate-500">Tempo (min)</label><Inp type="number" value={tempo} onChange={(v) => setTempo(num(v))} className="w-20 text-center" /></div>
+      <div className="space-y-1.5">
+        {comp.map((l, idx) => (
+          <div key={idx} className="flex items-center gap-2">
+            <select value={l[0]} onChange={(e) => updLinha(idx, 0, e.target.value)} className="flex-1 rounded-md border border-slate-300 px-2 py-1 text-sm">{insumos.map((i) => <option key={i.id} value={i.id}>{i.nome}</option>)}</select>
+            <label className="text-xs text-slate-500">qtd</label><Inp type="number" value={l[1]} onChange={(v) => updLinha(idx, 1, v)} className="w-20 text-right" /><button onClick={() => delLinha(idx)} className="text-xs text-rose-400 hover:text-rose-600">×</button>
+          </div>
+        ))}
+      </div>
+      <button onClick={addLinha} className="mt-2 text-xs font-medium" style={{ color: ROXO }}>+ adicionar insumo</button>
+      <div className="mt-3 flex gap-2"><button onClick={salvar} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-white" style={{ background: ROXO }}>Salvar</button><button onClick={() => setAberto(false)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-50">Cancelar</button></div>
+    </div>
+  );
+}
+
+function AbaPrecos({ config, setConfig, linhasProto, linhasPlanos, updProto, setProtocolos, setPlanos, fatorLiq, insumos }) {
+  const set = (k, v) => setConfig((c) => ({ ...c, [k]: v }));
+  const updPlano = (id, campo, valor) => setPlanos((a) => a.map((x) => (x.id === id ? { ...x, [campo]: valor } : x)));
+  const delProto = (id) => setProtocolos((a) => a.filter((x) => x.id !== id));
+  const delPlano = (id) => setPlanos((a) => a.filter((x) => x.id !== id));
+  const addProto = ({ nome, tempo, comp }) => setProtocolos((a) => { const nums = a.map((p) => parseInt(p.id, 10)).filter((n) => !isNaN(n)); const nextId = String(Math.max(0, ...nums) + 1).padStart(2, "0"); return [...a, { id: nextId, nome, comp, tempo, prat: 0 }]; });
+  const addPlano = ({ nome, tempo, comp }) => setPlanos((a) => { const nums = a.map((p) => parseInt(p.id.replace("P", ""), 10)).filter((n) => !isNaN(n)); const nextId = "P" + (Math.max(0, ...nums) + 1); return [...a, { id: nextId, nome, comp, tempo, prat: 0, desc: "" }]; });
+  return (
+    <>
+      <Card title="Parâmetros de precificação">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          <Campo label="Taxa cartão (%)"><Inp type="number" step="0.1" value={config.cartao} onChange={(v) => set("cartao", num(v))} className="w-full text-right" /></Campo>
+          <Campo label="Imposto (%)"><Inp type="number" step="0.1" value={config.imposto} onChange={(v) => set("imposto", num(v))} className="w-full text-right" /></Campo>
+          <Campo label="Margem Ótimo (%)"><Inp type="number" value={config.mOtimo} onChange={(v) => set("mOtimo", num(v))} className="w-full text-right" /></Campo>
+          <Campo label="Margem Bom (%)"><Inp type="number" value={config.mBom} onChange={(v) => set("mBom", num(v))} className="w-full text-right" /></Campo>
+          <Campo label="Margem Mínimo (%)"><Inp type="number" value={config.mMin} onChange={(v) => set("mMin", num(v))} className="w-full text-right" /></Campo>
+        </div>
+        {fatorLiq <= 0 && <p className="mt-2 text-xs font-medium text-rose-600">Cartão + imposto ≥ 100%. Ajuste os encargos.</p>}
+        <p className="mt-2 text-xs text-slate-400">Preço = Custo BASE × (1 + margem) ÷ (1 − cartão − imposto). O custo BASE inclui insumos + custo de sala (custo/hora × tempo).</p>
+      </Card>
+      <Card title="Protocolos" right={<EditorProtocolo insumos={insumos} onAdd={addProto} />}><TabelaPrecos dados={linhasProto} comDesc={false} onPrat={updProto} onTempo={updProto} onDel={delProto} insumos={insumos} /></Card>
+      <Card title="Planos de tratamento" right={<EditorItem insumos={insumos} onAdd={addPlano} label="+ Plano" />}><TabelaPrecos dados={linhasPlanos} comDesc={true} onPrat={updPlano} onTempo={updPlano} onDel={delPlano} insumos={insumos} /></Card>
+    </>
+  );
+}
+
+function AbaFluxo({ entradas, setEntradas, compras, setCompras, saidasAvulsas, setSaidasAvulsas, totalFixos, totalVar }) {
+  const hoje = new Date();
+  const [mesSel, setMesSel] = useState(mesKey(hoje.getFullYear(), hoje.getMonth()));
+  const moveMes = (delta) => { const [a, m] = mesSel.split("-").map(Number); const d = new Date(a, m - 1 + delta, 1); setMesSel(mesKey(d.getFullYear(), d.getMonth())); };
+  const parcelasDaCompra = (c) => { const [a, m] = c.mesIni.split("-").map(Number); const meses = listaMeses(a, m - 1, num(c.parcelas) || 1); const vp = (num(c.total) || 0) / (num(c.parcelas) || 1); return meses.map((mk, i) => ({ mes: mk, n: i + 1, valor: vp })); };
+  const parcelasDoMes = compras.flatMap((c) => parcelasDaCompra(c).filter((p) => p.mes === mesSel).map((p) => ({ ...p, compraId: c.id, desc: c.desc, paga: (c.pagas || []).includes(p.n) })));
+  const entradasMes = entradas.filter((e) => e.mes === mesSel), saidasMes = saidasAvulsas.filter((s) => s.mes === mesSel);
+  const totEntradas = entradasMes.reduce((s, e) => s + num(e.valor), 0), totParcelas = parcelasDoMes.reduce((s, p) => s + num(p.valor), 0), totSaidasAvulsas = saidasMes.reduce((s, x) => s + num(x.valor), 0);
+  const totSaidas = totalFixos + totalVar + totParcelas + totSaidasAvulsas, saldo = totEntradas - totSaidas;
+  const aPagar = parcelasDoMes.filter((p) => !p.paga).reduce((s, p) => s + num(p.valor), 0) + saidasMes.filter((x) => !x.pago).reduce((s, x) => s + num(x.valor), 0);
+  const addEntrada = () => setEntradas((a) => [...a, { id: Date.now() + Math.random(), mes: mesSel, data: "", desc: "", valor: 0, forma: "Cartão" }]);
+  const updEntrada = (id, k, v) => setEntradas((a) => a.map((x) => (x.id === id ? { ...x, [k]: v } : x)));
+  const delEntrada = (id) => setEntradas((a) => a.filter((x) => x.id !== id));
+  const addCompra = () => setCompras((a) => [...a, { id: Date.now() + Math.random(), desc: "Insumo", total: 0, parcelas: 1, mesIni: mesSel, pagas: [] }]);
+  const updCompra = (id, k, v) => setCompras((a) => a.map((x) => (x.id === id ? { ...x, [k]: v } : x)));
+  const delCompra = (id) => setCompras((a) => a.filter((x) => x.id !== id));
+  const togglePaga = (cid, n) => setCompras((a) => a.map((c) => { if (c.id !== cid) return c; const pagas = c.pagas || []; return { ...c, pagas: pagas.includes(n) ? pagas.filter((x) => x !== n) : [...pagas, n] }; }));
+  const addSaida = () => setSaidasAvulsas((a) => [...a, { id: Date.now() + Math.random(), mes: mesSel, desc: "", valor: 0, pago: false }]);
+  const updSaida = (id, k, v) => setSaidasAvulsas((a) => a.map((x) => (x.id === id ? { ...x, [k]: v } : x)));
+  const delSaida = (id) => setSaidasAvulsas((a) => a.filter((x) => x.id !== id));
+  return (
+    <>
+      <div className="mb-4 flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium" style={{ borderColor: "#C4B5FD", background: "#F5F3FF", color: ROXO_ESC }}>
+        <span className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white" style={{ background: ROXO }}>Em construção</span>Esta aba está em desenvolvimento. As funções abaixo são uma prévia e podem mudar.
+      </div>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2"><button onClick={() => moveMes(-1)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">←</button><div className="min-w-[120px] text-center text-lg font-bold text-slate-900">{mesLabel(mesSel)}</div><button onClick={() => moveMes(1)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">→</button></div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Mini label="Entradas" value={brl(totEntradas)} /><Mini label="Saídas" value={brl(totSaidas)} /><Mini label="A pagar" value={brl(aPagar)} />
+          <div className="rounded-xl border p-3" style={saldo < 0 ? { borderColor: "#FECACA", background: "#FFF1F2" } : { borderColor: "#C4B5FD", background: "#F5F3FF" }}><div className="text-[11px] uppercase tracking-wide text-slate-500">Saldo do mês</div><div className="text-lg font-bold tabular-nums" style={{ color: saldo < 0 ? "#be123c" : ROXO_ESC }}>{brl(saldo)}</div></div>
+        </div>
+      </div>
+      <Card title="Entradas — recebimentos do mês" right={<BtnAdd onClick={addEntrada}>+ Entrada</BtnAdd>}>
+        {entradasMes.length === 0 ? <p className="py-4 text-center text-sm text-slate-400">Nenhuma entrada lançada em {mesLabel(mesSel)}.</p> : (
+          <div className="space-y-1.5">{entradasMes.map((e) => (
+            <div key={e.id} className="flex flex-wrap items-center gap-2">
+              <Inp value={e.data} onChange={(v) => updEntrada(e.id, "data", v)} placeholder="Data" className="w-24" /><Inp value={e.desc} onChange={(v) => updEntrada(e.id, "desc", v)} placeholder="Descrição" className="flex-1 min-w-[140px]" />
+              <select value={e.forma} onChange={(ev) => updEntrada(e.id, "forma", ev.target.value)} className="rounded-md border border-slate-300 px-2 py-1 text-sm"><option>Cartão</option><option>PIX</option><option>Dinheiro</option><option>Boleto</option></select>
+              <div className="relative"><span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">R$</span><Inp type="number" step="0.01" value={e.valor} onChange={(v) => updEntrada(e.id, "valor", num(v))} className="w-28 pl-8 text-right" /></div>
+              <button onClick={() => delEntrada(e.id)} className="text-xs text-rose-400 hover:text-rose-600">×</button>
+            </div>
+          ))}</div>
+        )}
+        <div className="mt-3 flex justify-between border-t border-slate-100 pt-2 text-sm"><span className="font-medium text-slate-600">Total entradas</span><span className="font-bold tabular-nums" style={{ color: ROXO_ESC }}>{brl(totEntradas)}</span></div>
+      </Card>
+      <Card title="Saídas do mês">
+        <div className="space-y-1 text-sm">
+          <div className="flex justify-between py-1"><span className="text-slate-600">Custos fixos (das abas de Custos)</span><span className="tabular-nums text-slate-700">{brl(totalFixos)}</span></div>
+          <div className="flex justify-between py-1"><span className="text-slate-600">Custos variáveis (das abas de Custos)</span><span className="tabular-nums text-slate-700">{brl(totalVar)}</span></div>
+          <div className="flex justify-between py-1"><span className="text-slate-600">Parcelas vencendo ({parcelasDoMes.length})</span><span className="tabular-nums text-slate-700">{brl(totParcelas)}</span></div>
+        </div>
+        {parcelasDoMes.length > 0 && <div className="mt-2 space-y-1 rounded-lg bg-slate-50 p-2">{parcelasDoMes.map((p) => (<div key={p.compraId + "-" + p.n} className="flex items-center justify-between text-xs"><span className="text-slate-600">{p.desc} — parcela {p.n}</span><span className="flex items-center gap-2"><span className="tabular-nums">{brl(p.valor)}</span><button onClick={() => togglePaga(p.compraId, p.n)} className={`rounded px-1.5 py-0.5 font-medium ${p.paga ? "bg-emerald-600 text-white" : "border border-slate-300 text-slate-500"}`}>{p.paga ? "paga" : "a pagar"}</button></span></div>))}</div>}
+        <div className="mt-3 flex items-center justify-between"><span className="text-sm font-medium text-slate-600">Outras saídas avulsas</span><BtnAdd onClick={addSaida}>+ Saída</BtnAdd></div>
+        <div className="mt-2 space-y-1.5">{saidasMes.map((s) => (<div key={s.id} className="flex flex-wrap items-center gap-2"><Inp value={s.desc} onChange={(v) => updSaida(s.id, "desc", v)} placeholder="Descrição" className="flex-1 min-w-[140px]" /><div className="relative"><span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">R$</span><Inp type="number" step="0.01" value={s.valor} onChange={(v) => updSaida(s.id, "valor", num(v))} className="w-28 pl-8 text-right" /></div><button onClick={() => updSaida(s.id, "pago", !s.pago)} className={`rounded px-2 py-1 text-xs font-medium ${s.pago ? "bg-emerald-600 text-white" : "border border-slate-300 text-slate-500"}`}>{s.pago ? "pago" : "a pagar"}</button><button onClick={() => delSaida(s.id)} className="text-xs text-rose-400 hover:text-rose-600">×</button></div>))}</div>
+        <div className="mt-3 flex justify-between border-t border-slate-100 pt-2 text-sm"><span className="font-medium text-slate-600">Total saídas</span><span className="font-bold tabular-nums text-rose-600">{brl(totSaidas)}</span></div>
+      </Card>
+      <Card title="Compras parceladas (insumos e equipamentos)" right={<BtnAdd onClick={addCompra}>+ Compra</BtnAdd>}>
+        {compras.length === 0 ? <p className="py-4 text-center text-sm text-slate-400">Registre compras parceladas — as parcelas aparecem nos meses de vencimento.</p> : (
+          <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><th className="px-2 py-2 text-left">Descrição</th><th className="px-2 py-2 text-right">Valor total</th><th className="px-2 py-2 text-center">Parcelas</th><th className="px-2 py-2 text-center">1ª parcela</th><th className="px-2 py-2 text-right">Valor parcela</th><th></th></tr></thead>
+            <tbody className="divide-y divide-slate-100">{compras.map((c) => { const vp = (num(c.total) || 0) / (num(c.parcelas) || 1); return (<tr key={c.id}><td className="px-2 py-1.5"><Inp value={c.desc} onChange={(v) => updCompra(c.id, "desc", v)} className="w-full min-w-[160px]" /></td><td className="px-2 py-1.5 text-right"><Inp type="number" step="0.01" value={c.total} onChange={(v) => updCompra(c.id, "total", num(v))} className="w-28 text-right" /></td><td className="px-2 py-1.5 text-center"><Inp type="number" value={c.parcelas} onChange={(v) => updCompra(c.id, "parcelas", num(v))} className="w-16 text-center" /></td><td className="px-2 py-1.5 text-center"><select value={c.mesIni} onChange={(ev) => updCompra(c.id, "mesIni", ev.target.value)} className="rounded-md border border-slate-300 px-1.5 py-1 text-xs">{listaMeses(hoje.getFullYear(), hoje.getMonth() - 6, 24).map((mk) => <option key={mk} value={mk}>{mesLabel(mk)}</option>)}</select></td><td className="px-2 py-1.5 text-right tabular-nums text-slate-600">{brl(vp)}</td><td className="px-2 py-1.5 text-right"><button onClick={() => delCompra(c.id)} className="text-xs text-rose-400 hover:text-rose-600">remover</button></td></tr>); })}</tbody>
+          </table></div>
+        )}
+        <p className="mt-3 text-xs text-slate-400">Ex.: Botox R$ 3.654 em 3x a partir de Jun → 3 parcelas de R$ 1.218,00 em Jun, Jul e Ago.</p>
+      </Card>
+    </>
+  );
+}
+
+function AbaPagamentos({ fixos, variaveis, pagamentos, setPagamentos }) {
+  const hoje = new Date();
+  const [mesSel, setMesSel] = useState(mesKey(hoje.getFullYear(), hoje.getMonth()));
+  const moveMes = (delta) => { const [a, m] = mesSel.split("-").map(Number); const d = new Date(a, m - 1 + delta, 1); setMesSel(mesKey(d.getFullYear(), d.getMonth())); };
+  const contas = [...fixos.filter((f) => num(f.valor) > 0).map((f) => ({ key: `fixo-${f.id}`, nome: f.nome, valorBase: num(f.valor), grupo: "Fixo" })), ...variaveis.filter((v) => num(v.valor) > 0).map((v) => ({ key: `var-${v.id}`, nome: v.nome, valorBase: num(v.valor), grupo: "Variável" }))];
+  const doMes = pagamentos[mesSel] || {};
+  const setConta = (key, campo, valor) => setPagamentos((p) => ({ ...p, [mesSel]: { ...(p[mesSel] || {}), [key]: { ...((p[mesSel] || {})[key] || {}), [campo]: valor } } }));
+  const statusDe = (key) => doMes[key]?.status || "apagar", vencDe = (key) => doMes[key]?.venc || "";
+  const valorBaseDe = (key) => contas.find((c) => c.key === key)?.valorBase || 0;
+  const valorDe = (key) => { const v = doMes[key]?.valor; return v === "" || v == null ? valorBaseDe(key) : num(v); };
+  const marcarTodasPagas = () => { const novo = { ...(pagamentos[mesSel] || {}) }; contas.forEach((c) => { novo[c.key] = { ...(novo[c.key] || {}), status: "pago" }; }); setPagamentos((p) => ({ ...p, [mesSel]: novo })); };
+  const soma = (st) => contas.filter((c) => statusDe(c.key) === st).reduce((s, c) => s + valorDe(c.key), 0);
+  const totApagar = soma("apagar"), totPago = soma("pago"), totAtrasado = soma("atrasado"), totGeral = contas.reduce((s, c) => s + valorDe(c.key), 0);
+  const STATUS = { apagar: { txt: "À pagar", cls: "bg-slate-100 text-slate-600", dot: "bg-slate-400" }, pago: { txt: "Pago", cls: "bg-emerald-100 text-emerald-700", dot: "bg-emerald-500" }, atrasado: { txt: "Atrasado", cls: "bg-rose-100 text-rose-700", dot: "bg-rose-500" } };
+  return (
+    <>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2"><button onClick={() => moveMes(-1)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">←</button><div className="min-w-[120px] text-center text-lg font-bold text-slate-900">{mesLabel(mesSel)}</div><button onClick={() => moveMes(1)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">→</button></div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Mini label="Total do mês" value={brl(totGeral)} />
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3"><div className="text-[11px] uppercase tracking-wide text-slate-500">Pago</div><div className="text-lg font-bold tabular-nums text-emerald-700">{brl(totPago)}</div></div>
+          <div className="rounded-xl border border-slate-200 bg-white p-3"><div className="text-[11px] uppercase tracking-wide text-slate-500">À pagar</div><div className="text-lg font-bold tabular-nums text-slate-700">{brl(totApagar)}</div></div>
+          <div className="rounded-xl border p-3" style={totAtrasado > 0 ? { borderColor: "#FCA5A5", background: "#FFF1F2" } : { borderColor: "#E2E8F0", background: "#fff" }}><div className="text-[11px] uppercase tracking-wide text-slate-500">Atrasado</div><div className="text-lg font-bold tabular-nums" style={{ color: totAtrasado > 0 ? "#be123c" : "#94a3b8" }}>{brl(totAtrasado)}</div></div>
+        </div>
+      </div>
+      {totAtrasado > 0 && <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-medium text-rose-700">Há contas em atraso em {mesLabel(mesSel)}. Verifique os itens em vermelho.</div>}
+      <Card title={`Contas de ${mesLabel(mesSel)}`} right={contas.length > 0 ? <button onClick={marcarTodasPagas} className="rounded-lg border border-emerald-300 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50">Marcar todas pagas</button> : null}>
+        {contas.length === 0 ? <p className="py-6 text-center text-sm text-slate-400">Nenhuma conta com valor. Preencha os custos na aba "Custos Fixos e Variáveis" — elas aparecem aqui automaticamente.</p> : (
+          <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><th className="px-3 py-2 text-left">Conta</th><th className="px-3 py-2 text-left">Grupo</th><th className="px-3 py-2 text-right">Valor do mês</th><th className="px-3 py-2 text-center">Vencimento</th><th className="px-3 py-2 text-center">Status</th></tr></thead>
+            <tbody className="divide-y divide-slate-100">{contas.map((c) => { const st = statusDe(c.key); return (<tr key={c.key} className={st === "atrasado" ? "bg-rose-50/40" : "hover:bg-slate-50/60"}><td className="px-3 py-2"><span className="flex items-center gap-2"><span className={`h-2 w-2 rounded-full ${STATUS[st].dot}`}></span><span className="font-medium text-slate-800">{c.nome}</span></span></td><td className="px-3 py-2 text-xs text-slate-400">{c.grupo}</td><td className="px-3 py-2 text-right"><div className="relative inline-block"><span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">R$</span><Inp type="number" step="0.01" value={doMes[c.key]?.valor ?? ""} onChange={(v) => setConta(c.key, "valor", v)} placeholder={c.valorBase.toFixed(2)} className="w-28 pl-8 text-right" /></div></td><td className="px-3 py-2 text-center"><Inp value={vencDe(c.key)} onChange={(v) => setConta(c.key, "venc", v)} placeholder="dia" className="w-20 text-center" /></td><td className="px-3 py-2"><div className="flex justify-center gap-1">{Object.keys(STATUS).map((k) => (<button key={k} onClick={() => setConta(c.key, "status", k)} className={`rounded px-2 py-1 text-xs font-medium transition ${st === k ? STATUS[k].cls + " ring-1 ring-inset ring-current" : "text-slate-400 hover:bg-slate-100"}`}>{STATUS[k].txt}</button>))}</div></td></tr>); })}</tbody>
+          </table></div>
+        )}
+        <p className="mt-3 text-xs text-slate-400">As contas vêm das abas de Custos. O status é por mês. O valor é editável (placeholder = valor cadastrado).</p>
+      </Card>
+    </>
+  );
+}
+
+function AbaAtendimento({ linhasProto, linhasPlanos, carrinho, setCarrinho }) {
+  const todos = [...linhasProto.map((l) => ({ ...l, tipo: "Protocolo" })), ...linhasPlanos.map((l) => ({ ...l, tipo: "Plano" }))];
+  const [faixa, setFaixa] = useState("otimo");
+  const precoFaixa = (l) => (faixa === "otimo" ? l.otimo : faixa === "bom" ? l.bom : l.min);
+  const add = (l) => setCarrinho((c) => [...c, { uid: Date.now() + Math.random(), id: l.id, nome: l.nome, tipo: l.tipo, preco: precoFaixa(l) || 0, base: l.base, descTipo: "rs", desc: 0, cortesia: false }]);
+  const remove = (uid) => setCarrinho((c) => c.filter((x) => x.uid !== uid));
+  const updItem = (uid, campo, v) => setCarrinho((c) => c.map((x) => (x.uid === uid ? { ...x, [campo]: v } : x)));
+  const toggleCortesia = (uid) => setCarrinho((c) => c.map((x) => (x.uid === uid ? { ...x, cortesia: !x.cortesia } : x)));
+  const finalDe = (x) => { if (x.cortesia) return 0; const preco = num(x.preco), d = num(x.desc); const desconto = x.descTipo === "pct" ? preco * (d / 100) : d; return Math.max(0, preco - desconto); };
+  const descontoDe = (x) => (x.cortesia ? num(x.preco) : num(x.preco) - finalDe(x));
+  const subtotal = carrinho.reduce((s, x) => s + num(x.preco), 0), totalDesc = carrinho.reduce((s, x) => s + descontoDe(x), 0), totalFinal = carrinho.reduce((s, x) => s + finalDe(x), 0), totalBase = carrinho.reduce((s, x) => s + num(x.base), 0);
+  const margemOrc = totalBase > 0 ? totalFinal / totalBase - 1 : 0, abaixoCusto = totalFinal < totalBase && carrinho.length > 0;
+  return (
+    <div className="grid gap-5 lg:grid-cols-5">
+      <div className="lg:col-span-3">
+        <Card title="Catálogo — toque para adicionar" right={<div className="flex gap-1 text-xs">{[["otimo", "Ótimo"], ["bom", "Bom"], ["min", "Mínimo"]].map(([k, l]) => (<button key={k} onClick={() => setFaixa(k)} className="rounded px-2 py-1 font-medium" style={faixa === k ? { background: ROXO, color: "#fff" } : { background: "#f1f5f9", color: "#475569" }}>{l}</button>))}</div>}>
+          <div className="grid gap-2 sm:grid-cols-2">{todos.map((l) => (<button key={l.tipo + l.id} onClick={() => add(l)} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-left hover:border-violet-400 hover:bg-violet-50/40"><div><div className="text-sm font-medium text-slate-800">{l.nome}</div><div className="text-[11px] uppercase tracking-wide text-slate-400">{l.tipo}</div></div><div className="text-sm font-semibold tabular-nums" style={{ color: ROXO_ESC }}>{brl(precoFaixa(l))}</div></button>))}</div>
+        </Card>
+      </div>
+      <div className="lg:col-span-2">
+        <Card title="Orçamento do paciente">
+          {carrinho.length === 0 ? <p className="py-8 text-center text-sm text-slate-400">Selecione itens no catálogo ao lado.</p> : (
+            <>
+              <div className="space-y-3">{carrinho.map((x) => { const fin = finalDe(x); return (
+                <div key={x.uid} className="rounded-lg border border-slate-100 p-2.5">
+                  <div className="flex items-start justify-between gap-2"><div className="flex-1"><div className="text-sm font-medium text-slate-800">{x.nome}</div><div className="text-[11px] text-slate-400">{x.tipo}</div></div><button onClick={() => remove(x.uid)} className="text-xs text-rose-400 hover:text-rose-600">remover</button></div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <label className="text-[11px] text-slate-500">Valor</label><Inp type="number" value={x.preco} onChange={(v) => updItem(x.uid, "preco", num(v))} className="w-24 text-right" disabled={x.cortesia} />
+                    <label className="text-[11px] text-slate-500">Desc.</label><Inp type="number" value={x.desc} onChange={(v) => updItem(x.uid, "desc", num(v))} className="w-20 text-right" disabled={x.cortesia} />
+                    <button onClick={() => updItem(x.uid, "descTipo", x.descTipo === "pct" ? "rs" : "pct")} className="rounded border border-slate-300 px-1.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50" disabled={x.cortesia}>{x.descTipo === "pct" ? "%" : "R$"}</button>
+                    <button onClick={() => toggleCortesia(x.uid)} className={`rounded px-2 py-1 text-xs font-medium ${x.cortesia ? "bg-emerald-600 text-white" : "border border-emerald-300 text-emerald-700 hover:bg-emerald-50"}`}>{x.cortesia ? "Cortesia ✓" : "Cortesia"}</button>
+                  </div>
+                  <div className="mt-1.5 flex items-center justify-between text-sm">{x.cortesia ? <span className="text-xs font-medium text-emerald-700">Brinde (estratégia de venda)</span> : descontoDe(x) > 0 ? <span className="text-xs text-slate-400">desconto {brl(descontoDe(x))}</span> : <span></span>}<span className="font-semibold tabular-nums text-slate-800">{brl(fin)}</span></div>
+                </div>
+              ); })}</div>
+              <div className="mt-4 space-y-1 rounded-lg bg-slate-50 p-3">
+                <div className="flex justify-between text-sm"><span className="text-slate-500">Subtotal</span><span className="tabular-nums text-slate-600">{brl(subtotal)}</span></div>
+                <div className="flex justify-between text-sm"><span className="text-slate-500">Descontos + cortesias</span><span className="tabular-nums text-rose-600">− {brl(totalDesc)}</span></div>
+                <div className="flex justify-between text-sm"><span className="text-slate-500">Custo base total</span><span className="tabular-nums text-slate-500">{brl(totalBase)}</span></div>
+                <div className="flex justify-between text-sm"><span className="text-slate-500">Margem após descontos</span><span className={`tabular-nums font-medium ${margemOrc < 0 ? "text-rose-600" : "text-slate-700"}`}>{pct(margemOrc)}</span></div>
+                <div className="mt-1 flex items-center justify-between border-t border-slate-200 pt-2"><span className="font-semibold" style={{ color: ROXO_ESC }}>Total ao paciente</span><span className="text-xl font-bold tabular-nums" style={{ color: ROXO }}>{brl(totalFinal)}</span></div>
+                {abaixoCusto && <p className="mt-1 text-xs font-medium text-rose-600">Atenção: total abaixo do custo base — orçamento no prejuízo.</p>}
+              </div>
+              <button onClick={() => setCarrinho([])} className="mt-3 w-full rounded-lg border border-slate-300 py-1.5 text-sm text-slate-600 hover:bg-slate-50">Limpar orçamento</button>
+            </>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
